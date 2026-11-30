@@ -121,28 +121,24 @@ def gen_matrix_message(matrices, strings):
 
 # Formats complex numbers for easy printing
 def format_complex(num: complex):
+
+    def format_num_part(num_part: float):
+        abs_num_part = abs(num_part)
+        if abs_num_part < 10:
+            return f"{num_part:.3f}"
+        elif abs_num_part < 100:
+            return f"{num_part:.2f}"
+        else:
+            return str(round(num_part))
+
     ans = ""
     if num.real >= 0:
         ans += ' '
-    ar = abs(num.real)
-    ai = abs(num.imag)
-    if ar < 10:
-        ans += f"{num.real:.3f}"
-    elif ar < 100:
-        ans += f"{num.real:.2f}"
-    else:
-        ans += str(round(num.real))
+    ans += format_num_part(num.real)
     
     if num.imag >= 0:
         ans += '+'
-    
-    if ai < 10:
-        ans += f"{num.imag:.3f}"
-    elif ai < 100:
-        ans += f"{num.imag:.2f}"
-    else:
-        ans += str(round(num.imag)) 
-    ans += 'i '
+    ans += format_num_part(num.imag) + 'i '
     return ans
 
 # Formats the row of a matrix to be evenly spaced
@@ -197,8 +193,11 @@ def matrix_equal(act, exp):
             raise ValueError(f"The returned matrix should be rectangular.\nThe number of elements in row {i} is {len(act[i])}, expected {w}\n"
                 + gen_labeled_message([exp, act], ["Expected: ", "You returned: "]))
         for j in range(w):
-            if act[i][j] == ... or act[i][j] != approx(exp[i][j]):
-                raise ValueError(f"The element in row {i} and column {j} was {act[i][j]}, expected {exp[i][j]}\n"
+            if act[i][j] == ...:
+                raise ValueError(f"The element in row {i} and column {j} was {act[i][j]}, expected {format_complex(exp[i][j])}\n"
+                    + gen_labeled_message([exp, act], ["Expected: ", "You returned: "]))
+            if act[i][j] != approx(exp[i][j]):
+                raise ValueError(f"The element in row {i} and column {j} was {format_complex(act[i][j])}, expected {format_complex(exp[i][j])}\n"
                     + gen_labeled_message([exp, act], ["Expected: ", "You returned: "]))
     return True
 
@@ -400,12 +399,12 @@ def is_matrix_unitary_ref(a):
 @mark.parametrize("fun", [ref.is_matrix_unitary] if ref_available else [])
 def test_is_matrix_unitary(fun):
     global log_message
-    for testId in range(12):
+    for test_id in range(12):
         a = []
         # The first two tests are edge cases, after that unitary and non-unitary matrices alternate
-        if testId < 2:
-            a = edge_unitary_matrices[testId]
-        elif testId % 2 == 0:
+        if test_id < 2:
+            a = edge_unitary_matrices[test_id]
+        elif test_id % 2 == 0:
             a = gen_unitary_matrix()
         else:
             n = randint(1,5)
@@ -441,7 +440,7 @@ def test_inner_prod(fun):
         if type(actual) == list:
             raise TypeError("You should return a number, not a matrix")
         if actual == ...:
-            raise ValueError("Your function returned {actual}, expected a value")
+            raise ValueError(f"Your function returned {actual}, expected a value")
         if actual != approx(expected):
             raise ValueError("Unexpected result of inner product:\n"
                   + f"Expected: {expected:.3f}\n\n"
@@ -479,7 +478,6 @@ def test_outer_prod(fun):
         log_message = f"Testing\n{format_matrix(v, 'v: ')}\n{format_matrix(w, 'w: ')}"
         actual = fun(v, w)
         matrix_equal(actual, expected)
-    # fail("outer_product end")
 
 # ------------------------------------------------------
 def tensor_product_ref(a, b):
