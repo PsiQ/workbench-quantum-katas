@@ -108,7 +108,7 @@ def check_data_loader(
             if j < len(data) and res_target != data[j]:
                 raise Exception(f"{prefix}the state of the target register is {res_target}, expected {data[j]}")
             if j >= len(data) and res_target != 0:
-                raise Exception(f"{prefix}the state of the target register is {res_target}, expected 0 for indices outside of data")
+                raise Exception(f"{prefix}the state of the target register is {res_target}, expected 0 for indices outside the range of data")
 
 
 #####################################################################################################################################
