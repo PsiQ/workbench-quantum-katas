@@ -53,7 +53,7 @@ def test_count_raw_gates(fun):
     actual = fun()
 
     if not isinstance(actual, dict):
-        raise ValueError(f"expected a dict, got {type(actual).__name__}")
+        raise ValueError(f"Expected a dict, got {type(actual).__name__}")
 
     if len(actual) != 2:
         raise ValueError(f"Incorrect number of items in the dictionary: expected 2, got {len(actual)}")
