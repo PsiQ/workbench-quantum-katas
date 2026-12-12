@@ -100,7 +100,6 @@ def test_get_most_probable_basis_state(fun):
         reg = Qubits(n, "reg", qpu)
         amplitudes = get_random_real_state(n)
         qpu.push_state(amplitudes)
-
         log_message = f"Testing {n}-qubit register with state vector\n{amplitudes}"
         expected_ind = np.argmax(amplitudes)
         actual_ind = fun(reg)
