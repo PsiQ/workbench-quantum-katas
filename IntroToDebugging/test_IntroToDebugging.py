@@ -130,6 +130,7 @@ def test_get_unitary_matrix(fun):
 
         increment_addend = partial(increment, addend=addend)
         actual_matrix = fun(increment_addend, n)
+        assert len(actual_matrix) == dim, f"The matrix you returned had length {len(actual_matrix)}, expected {dim}"
         for actual_row, expected_row in zip(actual_matrix, expected_matrix):
             assert actual_row == approx(expected_row), f"""Unitary implemented by your solution:
 {format_matrix(actual_matrix)}
@@ -171,25 +172,27 @@ Expected amplitudes:
 def test_get_basis_states_above_threshold(fun):
     global log_message
 
-    # Amplitudes in hardcoded test cases are not normalized, push_state will take care of that
     test_cases = [
         (1, [0, 1]),
         (1, [1, 1]),
         (2, [1, 0, 1, 0]),
-        (2, [1, 1, 1, 1]),
+        (2, [1] * 4),
         (3, [1] * 8),
         (3, [0, 1] * 4),
         (4, [0] * 2 + [1] * 10 + [0] * 4),
-        (4, [1] * 16),           # All below 0.1
+        (4, [1] * 16),           # All below 0.1 after normalization
     ]
     seed(42)
     for ind in range(15):
         if ind < len(test_cases):
             n, amps = test_cases[ind]
+            # Normalize amplitudes in hardcoded test cases
+            norm = np.linalg.norm(amps)
+            amps = [float(a / norm) for a in amps]
         else:
             n = randint(3, 6)
             amps = get_random_real_state(n)
-        log_message = f"Testing {n=} qubits"
+        log_message = f"Testing {n=} qubits in the state={amps}"
         qpu = QPU(num_qubits=n)
         reg = Qubits(n, "reg", qpu)
         qpu.push_state(amps)
@@ -203,10 +206,10 @@ def test_get_basis_states_above_threshold(fun):
             prob = qpu.peek_read_probability(state)
             # Check that all returned states have probability > 0.1...
             if prob < 0.1 and state in basis_states:
-                raise ValueError(f"State {state} in the list and has probability {prob} < 0.1")
+                raise ValueError(f"State {state} in the list and has probability {prob:.4} < 0.1")
             # ...and that none of states with probability > 0.1 were missed
             if prob >= 0.1 and state not in basis_states:
-                raise ValueError(f"State {state} not in the list and has probability {prob} >= 0.1")
+                raise ValueError(f"State {state} not in the list and has probability {prob:.4} >= 0.1")
 
 
 ####################################################################################################
@@ -223,6 +226,7 @@ def apply_phases(reg: Qubits, angles: list[int]) -> None:
 @mark.parametrize("fun", [ref.is_unitary_matrix_diagonal] if ref_available else [])
 def test_is_unitary_matrix_diagonal(fun):
     global log_message
+    log_message = ""
 
     test_cases = [(False, "increment", partial(increment, addend=addend)) for addend in range(1, 5)] + \
                  [(False, "all H gates", lambda reg: reg.had()),
@@ -241,6 +245,7 @@ def test_is_unitary_matrix_diagonal(fun):
 @mark.parametrize("fun", [ref.is_unitary_matrix_permutation] if ref_available else [])
 def test_is_unitary_matrix_permutation(fun):
     global log_message
+    log_message = ""
 
     test_cases = [(True, "increment", partial(increment, addend=addend)) for addend in range(1, 5)] + \
                  [(True, "identity", lambda reg: None),
@@ -260,6 +265,7 @@ def test_is_unitary_matrix_permutation(fun):
 @mark.parametrize("fun", [ref.is_controlled_correct] if ref_available else [])
 def test_is_controlled_correct(fun):
     global log_message
+    log_message = ""
 
     test_cases = [
         (True, "identity", 2, lambda reg, ctrl: None),
