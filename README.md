@@ -33,6 +33,7 @@ If you can't come up with a solution on your own, you can look up the explained 
 ### Workbench
 
 * [Introduction to Workbench](./IntroToWorkbench/IntroToWorkbench.ipynb). Learn the basics of writing Workbench programs if you're already familiar with the main quantum computing concepts and want to skip to more exciting topics.
+* [Introduction to debugging](./IntroToDebugging/IntroToDebugging_1_APIs.ipynb). Learn the basics of debugging Workbench programs when running them on a simulator.
 
 ### Prerequisite math
 
