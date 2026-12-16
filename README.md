@@ -86,7 +86,8 @@ If you can't come up with a solution on your own, you can look up the explained 
 
 ### Quantum chemistry
 
-* [Finding the ground state energy of a molecule](./GroundStateEnergy/GroundStateEnergyTheory.ipynb). Learn about the problem of finding ground state energy and the workflow of converting it into a task that can be solved using quantum computing.
+* [Finding the ground state energy of a molecule](./GroundStateEnergy/GroundStateEnergy_1_Problem.ipynb). Learn about the problem of finding ground state energy and the workflow of converting it into a task that can be solved using quantum computing,
+as well as the solutions to it based on Trotterization and qubitization techniques.
 
 ### Quantum resource estimation
 
