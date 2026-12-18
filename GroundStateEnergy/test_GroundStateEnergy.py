@@ -4,7 +4,7 @@ from itertools import product
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy.linalg import matrix_power
-from psiqdk.workbench import QPU, Qubits
+from psiqdk.workbench import QPU, Qubits, QUFixed
 from pytest import mark, approx
 from random import randint, seed, random
 from scipy.linalg import expm
@@ -101,6 +101,15 @@ def plot_energies(bond_lengths, actual, estimated):
     plt.ylabel('Ground state energy (Hartree)')
     plt.legend()
     plt.show()
+
+
+def get_most_probable_phase(phase_qubits: QUFixed):
+    """Get the most probable phase from a qubit register."""
+    most_probable_phase_index = np.argmax(
+        [phase_qubits.peek_read_probability(i) for i in range(1 << phase_qubits.radix)]
+    )
+    return most_probable_phase_index / (1 << phase_qubits.radix)
+
 
 ####################################################################################################
 
