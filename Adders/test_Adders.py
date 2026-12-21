@@ -351,7 +351,7 @@ def test_three_bit_adder_left(quantum_op):
     qpu = QPU(filters=BIT_DEFAULT)
     for input_a, input_b, input_c in product([0, 1], repeat=3):
         # Reset QPU and allocate the registers
-        qpu.reset(3)
+        qpu.reset(4)
         a = QUInt(1, "a", qpu)
         b = QUInt(1, "b", qpu)
         c = QUInt(1, "c", qpu)
@@ -437,4 +437,4 @@ def test_gidneyadder(qbk_class):
         log_message = f"Testing {n=}"
         f = partial(f_add, n=n)
         qbk = qbk_class()
-        run_test_reversible(n, 1, qbk.compute, f)
+        run_test_reversible(n, n-1, qbk.compute, f)
