@@ -1,10 +1,11 @@
+from collections.abc import Callable
 from functools import partial
 from itertools import product
-from typing import Callable
-from psiqdk.workbench import QPU, Qubits, QUInt, QInt
+from warnings import catch_warnings
+
+from psiqdk.workbench import QPU, QUInt
 from psiqdk.workbench.filter_presets import BIT_DEFAULT
 from pytest import mark
-from warnings import catch_warnings
 
 try:
     from importnb import Notebook
@@ -225,6 +226,8 @@ def test_carry_three_bits(quantum_op):
 
 @mark.parametrize("qbk_class", [ref.RippleCarryAdderTwoBit] if ref_available else [])
 def test_ripplecarryaddertwobit(qbk_class):
+    global log_message 
+    log_message = ""
     n = 2
     f = partial(f_add, n=n)
     qbk = qbk_class()
@@ -338,3 +341,100 @@ def test_cuccaroadder(qbk_class):
         f = partial(f_add, n=n)
         qbk = qbk_class()
         run_test_reversible(n, 1, qbk.compute, f)
+
+####################################################################################################
+
+@mark.parametrize("quantum_op", [ref.three_bit_adder_left] if ref_available else [])
+def test_three_bit_adder_left(quantum_op):
+    global log_message
+    # Custom test for custom-shaped block that uses multiple registers
+    qpu = QPU(filters=BIT_DEFAULT)
+    for input_a, input_b, input_c in product([0, 1], repeat=3):
+        # Reset QPU and allocate the registers
+        qpu.reset(4)
+        a = QUInt(1, "a", qpu)
+        b = QUInt(1, "b", qpu)
+        c = QUInt(1, "c", qpu)
+        d = QUInt(1, "d", qpu)
+        # Prepare quantum inputs a, b, c
+        a.write(input_a)
+        b.write(input_b)
+        c.write(input_c)
+        d.write(0)
+        # Run the computation
+        quantum_op(a, b, c, d)
+        res_expected_a = (input_a + input_c) % 2
+        res_expected_b = (input_b + input_c) % 2
+        res_expected_c = input_c
+        res_expected_d = (((input_a + input_c) % 2 and (input_b + input_c) % 2) + input_c) % 2
+        res_a = a.read()
+        res_b = b.read()
+        res_c = c.read()
+        res_d = d.read()
+        # Compare the results of classical and quantum computations
+        log_message = f"Error for a={input_a}, b={input_b}, cin={input_c}: "
+        if res_a != res_expected_a or res_b != res_expected_b or res_c != res_expected_c or res_d != res_expected_d:
+            raise Exception(f"Expected results a={res_expected_a}, b={res_expected_b}, cin={res_expected_c}, cout={res_expected_d}"
+                            f" got a={res_a}, b={res_b}, cin={res_c}, cout={res_d}")
+
+
+####################################################################################################
+
+@mark.parametrize("quantum_op", [ref.three_bit_adder_right] if ref_available else [])
+def test_three_bit_adder_right(quantum_op):
+    global log_message
+    # Custom test for custom-shaped block that uses multiple registers
+    qpu = QPU(filters=BIT_DEFAULT)
+    for bit_a, bit_b, bit_c in product([0, 1], repeat=3):
+        # Reset QPU and allocate the registers
+        qpu.reset(4)
+        a = QUInt(1, "a", qpu)
+        b = QUInt(1, "b", qpu)
+        c = QUInt(1, "c", qpu)
+        d = QUInt(1, "d", qpu)
+        # Prepare quantum inputs a, b, c, d
+        input_a = (bit_a + bit_c) % 2
+        input_b = (bit_b + bit_c) % 2
+        input_c = bit_c
+        input_d = (((bit_a + bit_c) % 2 and (bit_b + bit_c) % 2) + bit_c) %2
+        a.write(input_a)
+        b.write(input_b)
+        c.write(input_c)
+        d.write(input_d)
+        # Run the computation
+        quantum_op(a, b, c, d)
+        res_expected_a = (bit_a + bit_b + bit_c) % 2
+        res_expected_b = bit_b
+        res_expected_c = bit_c
+        res_expected_d = 0
+        res_a = a.read()
+        res_b = b.read()
+        res_c = c.read()
+        res_d = d.read()
+        # Compare the results of classical and quantum computations
+        log_message = f"Error for a={input_a}, b={input_b}, cin={input_c}, cout={input_d} (inputs {input_a}, {input_b}, {input_c}, {input_d}): "
+        if res_a != res_expected_a or res_b != res_expected_b or res_c != res_expected_c or res_d != res_expected_d:
+            raise Exception(f"Expected results a={res_expected_a}, b={res_expected_b}, cin={res_expected_c}, cout={res_expected_d}"
+                            f" got a={res_a}, b={res_b}, cin={res_c}, cout={res_d}")
+
+
+####################################################################################################
+
+@mark.parametrize("qbk_class", [ref.GidneyAdderTwoBit] if ref_available else [])
+def test_gidneyaddertwobit(qbk_class):
+    n = 2
+    f = partial(f_add, n=n)
+    qbk = qbk_class()
+    run_test_reversible(n, 1, qbk.compute, f)
+
+
+####################################################################################################
+
+@mark.parametrize("qbk_class", [ref.GidneyAdder] if ref_available else [])
+def test_gidneyadder(qbk_class):
+    global log_message
+    for n in range(2, 6):
+        log_message = f"Testing {n=}"
+        f = partial(f_add, n=n)
+        qbk = qbk_class()
+        run_test_reversible(n, n-1, qbk.compute, f)
