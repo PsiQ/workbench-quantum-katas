@@ -1,6 +1,8 @@
 from functools import partial
 from itertools import product
 from math import pi, sin, cos
+import contextlib
+import os
 import numpy as np
 from random import randint, seed, random
 from psiqdk.workbench import QPU, Qubits
@@ -279,3 +281,26 @@ def test_is_controlled_correct(fun):
     for expected, name, n, unitary in test_cases:
         actual = fun(unitary, n)
         assert actual == expected, f"Incorrect result for function '{name}' for {n=}: expected {expected}, got {actual}"
+
+
+####################################################################################################
+
+@mark.parametrize("fun", [ref.prepare_ghz_state] if ref_available else [])
+def test_prepare_ghz_state(fun):
+    global log_message
+    log_message = ""
+
+    # Test that the function prepares the right GHZ state no matter what starting state of the input qubits
+    for n in range(2, 6):
+        expected_vector = [1 / np.sqrt(2)] + [0] * (2 ** n - 2) + [1 / np.sqrt(2)]
+        qpu = QPU(num_qubits=n)
+        reg = Qubits(n, 'reg', qpu)
+        # Initialize input register to a random state (unlike in state prep GHZ tasks)
+        qpu.set_random()
+        # We don't want the learner to get information from what the testing harness runs, only from their own debugging!
+        with open(os.devnull, "w", encoding="utf-8") as devnull:
+            with contextlib.redirect_stdout(devnull):
+                fun(reg)
+        actual_vector = qpu.pull_state()
+        # Do not produce a useful error message - the learner has to debug this one themselves
+        assert actual_vector == approx(expected_vector)
