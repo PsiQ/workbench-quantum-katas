@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from functools import partial
 from itertools import product
 from math import pi, sin, cos
@@ -6,6 +7,7 @@ import os
 import numpy as np
 from random import randint, seed, random
 from psiqdk.workbench import QPU, Qubits
+from psiqdk.workbench.filter_presets import BIT_DEFAULT
 from pytest import mark, approx
 from warnings import catch_warnings
 
@@ -285,6 +287,50 @@ def test_is_controlled_correct(fun):
 
 ####################################################################################################
 
+@mark.parametrize("fun", [ref.prepare_single_qubit_state_1, 
+                          ref.prepare_single_qubit_state_2, 
+                          ref.prepare_single_qubit_state_3] if ref_available else [])
+def test_prepare_single_qubit_state(fun):
+    global log_message
+    log_message = ""
+
+    expected_vector = [1 / 2, np.sqrt(3) / 2]
+    qpu = QPU(num_qubits=1)
+    reg = Qubits(1, 'reg', qpu)
+    fun(reg)
+    actual_vector = qpu.pull_state()
+    # Do not produce a useful error message - the learner has to debug this one themselves
+    assert actual_vector == approx(expected_vector)
+
+
+####################################################################################################
+
+@mark.parametrize("fun", [ref.prepare_parameterized_single_qubit_state] if ref_available else [])
+def test_prepare_parameterized_single_qubit_state(fun):
+    global log_message
+    log_message = ""
+
+    for a, b in [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+        [0.6, 0.8],
+        [0.6, -0.8],
+        [-0.6, 0.8],
+        [-0.6, -0.8]
+    ]:
+        expected_vector = [a, b]
+        qpu = QPU(num_qubits=1)
+        reg = Qubits(1, 'reg', qpu)
+        fun(reg, a, b)
+        actual_vector = qpu.pull_state()
+        # Do not produce a useful error message - the learner has to debug this one themselves
+        assert actual_vector == approx(expected_vector)
+        
+
+####################################################################################################
+
 @mark.parametrize("fun", [ref.prepare_ghz_state] if ref_available else [])
 def test_prepare_ghz_state(fun):
     global log_message
@@ -304,3 +350,116 @@ def test_prepare_ghz_state(fun):
         actual_vector = qpu.pull_state()
         # Do not produce a useful error message - the learner has to debug this one themselves
         assert actual_vector == approx(expected_vector)
+
+
+####################################################################################################
+
+@mark.parametrize("fun", [ref.multiply_by_minus_one] if ref_available else [])
+def test_multiply_by_minus_one(fun):
+    global log_message
+    log_message = ""
+
+    for n_target, n_ctrl in product(range(1, 3), range(0, 3)):
+        qpu = QPU(num_qubits=n_target + n_ctrl, filters=['>>buffer>>', '>>unitary>>'])
+        target = Qubits(n_target, "target", qpu)
+        ctrl = Qubits(n_ctrl, "ctrl", qpu)
+        # Explicitly apply an identity gate to each qubit
+        # to make Workbench return a matrix of the right size even when the solution is empty.
+        (target | ctrl).identity()
+
+        fun(target, ctrl if n_ctrl > 0 else None)
+
+        # Get the actual matrix of the unitary
+        ufilter = qpu.get_filter_by_name('>>unitary>>')
+        actual_matrix = ufilter.get()
+
+        # Construct the expected matrix
+        dim = 1 << (n_target + n_ctrl)
+        expected_matrix = np.eye(dim)
+        # ctrl is most significant bits, so the last (2 ^ n_target) diagonal elements are supposed to be -1
+        for ind in range(1 << n_target):
+            expected_matrix[dim - 1 - ind][dim - 1 - ind] = -1
+
+        # Do not produce a useful error message - the learner has to debug this one themselves
+        for actual_row, expected_row in zip(actual_matrix, expected_matrix):
+            assert actual_row == approx(expected_row)        
+
+
+####################################################################################################
+
+def check_distinguish_states(
+    state_amps: list[list[float]],  # Amplitudes of each state
+    fun: Callable                   # Callable that is being tested
+):
+    n_shots = 100
+    for expected_result in range(2):
+        counts = {}
+        for _ in range(n_shots):
+            qpu = QPU(num_qubits=2)
+            reg = Qubits(2, 'reg', qpu)
+
+            reg.push_state(state_amps[expected_result])
+            actual_result = fun(reg)
+
+            if actual_result in counts:
+                counts[actual_result] += 1
+            else:
+                counts[actual_result] = 1
+        assert len(counts) == 1 and expected_result in counts
+
+
+@mark.parametrize("fun", [ref.measure_bell_states] if ref_available else [])
+def test_measure_bell_states(fun):
+    global log_message
+    log_message = ""
+
+    amps = [[1., 0., 0., 1.],
+            [1., 0., 0., -1.],
+            [0., 1., 1., 0.],
+            [0., -1., 1., 0.]]
+    check_distinguish_states(amps, fun)
+
+
+####################################################################################################
+
+@mark.parametrize("fun", [ref.increment] if ref_available else [])
+def test_increment(fun):
+    global log_message
+    log_message = ""
+
+    for n in range(1, 5):
+        # Run solution on a QPU and fetch the list of gate instructions produced for later replay.
+        qpu = QPU(num_qubits=n, filters=BIT_DEFAULT)
+        a = Qubits(n, "a", qpu)
+        fun(a)
+
+        # The first two instructions
+        # are going to be reset and qubit allocation - skip them
+        instructions = qpu.get_instructions(format='cpp')[2:]
+
+        # Now, run the actual test
+        qpu = QPU(filters=BIT_DEFAULT)
+        bit_sim = qpu.get_filter_by_name('>>bit-sim>>')
+        qpu.enable_qubit_allocation_debugging()
+
+        for input in range(1 << n):
+            # Reset QPU and allocate the registers of the required type
+            qpu.reset(n)
+            a = Qubits(n, "a", qpu)
+            a.write(input)
+
+            # Flush the whole QPU before adding instructions to a specific filter
+            qpu.flush()
+
+            # Run the reversible computation as instructions replay
+            bit_sim._put_native(instructions)
+
+            # Evaluate classical function on the classical input
+            res_expected = (input + 1) % (1 << n)
+
+            # Compare the results of classical and quantum computations
+            res_a = a.read()
+
+            # Do not produce a useful error message - the learner has to debug this one themselves
+            assert res_a == res_expected
+
